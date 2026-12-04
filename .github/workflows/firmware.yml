@@ -1,0 +1,93 @@
+name: Firmware
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned TI MSP430-GCC and device support
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://software-dl.ti.com/msp430/msp430_public_sw/mcu/msp430/MSPGCC/9_3_1_2/export
+          mkdir -p "$RUNNER_TEMP/ti"
+          cd "$RUNNER_TEMP/ti"
+          curl --fail --location --retry 3 "$base/msp430-gcc-9.3.1.11_linux64.tar.bz2" -o compiler.tar.bz2
+          curl --fail --location --retry 3 "$base/msp430-gcc-support-files-1.212.zip" -o support.zip
+          echo 'b60851b61565e3ddd2193298a3fac5120c2402597174106cc5f8482b9e9986e6  compiler.tar.bz2' | sha256sum --check
+          echo '3b1a39f10a344dfefb767e60ac35becef4c065013be86993195b138a5fb0b8d6  support.zip' | sha256sum --check
+          tar -xjf compiler.tar.bz2
+          unzip -q support.zip
+          echo "$RUNNER_TEMP/ti/msp430-gcc-9.3.1.11_linux64/bin" >> "$GITHUB_PATH"
+          echo "MSP430_GCC_INCLUDE_DIR=$RUNNER_TEMP/ti/msp430-gcc-support-files/include" >> "$GITHUB_ENV"
+      - name: Build CC430F6137 / 868
+        shell: bash
+        run: |
+          set -euo pipefail
+          msp430-elf-gcc --version
+          make -C gcc -j2 FREQUENCY=868
+      - name: Verify artifacts and report size
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd gcc/build/868
+          for ext in hex bin elf map; do test -s "ez430_chronos.$ext"; done
+          msp430-elf-objcopy -I ihex -O binary ez430_chronos.hex from-hex.bin
+          cmp ez430_chronos.bin from-hex.bin
+          rm from-hex.bin
+          {
+            echo 'CC430F6137 / 868; TI MSP430-GCC 9.3.1.11; device support 1.212'
+            echo "Commit: $GITHUB_SHA"
+            msp430-elf-size ez430_chronos.elf
+            msp430-elf-size -A ez430_chronos.elf
+            python3 ../../size_report.py ez430_chronos.elf
+          } | tee size-report.txt
+          sha256sum ez430_chronos.{hex,bin,elf,map} > SHA256SUMS
+          echo '### CC430F6137 / 868 firmware' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          cat size-report.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ez430-chronos-cc430f6137-868-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            gcc/build/868/ez430_chronos.hex
+            gcc/build/868/ez430_chronos.bin
+            gcc/build/868/ez430_chronos.elf
+            gcc/build/868/ez430_chronos.map
+            gcc/build/868/size-report.txt
+            gcc/build/868/SHA256SUMS
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ez430-chronos-cc430f6137-868-${{ github.sha }}
+          path: firmware
+      - name: Publish versioned firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" firmware/* --clobber
