@@ -152,7 +152,8 @@ void reset_clock(void)
 	DST_CorrectionFlag = 0;
     TimeAdjustmentFlag = 0;
     
-    DST_AutoFlag = DST_NO;
+    DST_AutoFlag = DST_AUTO;
+    timezone_set_dst_enabled(DST_AUTO);
     ClockCorrectionSecondsPerWeek = 0;
 }
 

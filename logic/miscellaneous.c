@@ -56,6 +56,7 @@
 #include "user.h"
 #include "display2.h"
 #include "clock.h"
+#include "timezone.h"
 #include "date.h"
 #include "alarm.h"
 #include "temperature.h"
@@ -324,6 +325,7 @@ void SetMyDefaults(void)
     DailyCorr               = MY_DAILY_CORRECTION_SEC;
     WeeklyCorr              = MY_WEEKLY_CORRECTION_SEC;
     DST_AutoFlag            = 1;    // DST_AUTO
+    timezone_set_dst_enabled(DST_AutoFlag);
 
     AmbientPressureOffset   = MY_AMBIENT_PRESSURE_OFFSET;
     sAlt.altitude           = MY_ALTITUDE;
