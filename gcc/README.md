@@ -15,7 +15,7 @@ Add the compiler's `bin` to PATH, then run:
 make -C gcc -j2 FREQUENCY=868 SUPPORT_DIR=/path/to/msp430-gcc-support-files/include
 ```
 
-## Windows (PowerShell with GNU Make and TI compiler on PATH)
+## Windows (PowerShell with native Windows GNU Make and TI compiler on PATH)
 
 ```powershell
 cd gcc
@@ -23,7 +23,15 @@ $env:MSYS2_ARG_CONV_EXCL = '*'
 make 'SHELL=cmd.exe' '.SHELLFLAGS=/d /c' FREQUENCY=868 SUPPORT_DIR=C:/ti/msp430-gcc/include
 ```
 
-MSYS2 with its default sh shell is also supported. `MSP430_GCC_INCLUDE_DIR`
+For MSYS2 GNU Make, use its default sh shell instead of `SHELL=cmd.exe`:
+
+```powershell
+cd gcc
+make FREQUENCY=868 SUPPORT_DIR=C:/ti/msp430-gcc/include
+```
+
+MSYS2 Make and native cmd.exe differ in argument quoting; do not mix them.
+`MSP430_GCC_INCLUDE_DIR`
 can supply the support path instead of `SUPPORT_DIR`. `make clean` removes
 all frequency build directories. Clean before changing toolchains or flags.
 Header dependency files support incremental source/header edits.
@@ -31,7 +39,7 @@ Header dependency files support incremental source/header edits.
 ## GitHub Actions
 
 Every push and pull request builds on Ubuntu 24.04. Once this workflow is on
-the default branch, Actions â†’ Firmware â†’ Run workflow also starts a build.
+the default branch, Actions → Firmware → Run workflow also starts a build.
 Download the artifact from the completed run: HEX, BIN, ELF, MAP, SHA256SUMS
 and size-report.txt. The summary includes Flash and static RAM use; stack and
 heap usage require runtime assessment. CI verifies HEX and BIN agree.
