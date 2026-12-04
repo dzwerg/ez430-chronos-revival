@@ -49,7 +49,7 @@ jobs:
             echo "Commit: $GITHUB_SHA"
             msp430-elf-size ez430_chronos.elf
             msp430-elf-size -A ez430_chronos.elf
-            msp430-elf-size ez430_chronos.elf | awk 'NR==2 {printf "Flash (text+data): %d / 32768 bytes (%.1f%%)\nStatic RAM (data+bss): %d / 4094 bytes (%.1f%%)\nStack/heap runtime usage is not included.\n", $1+$2,100*($1+$2)/32768,$2+$3,100*($2+$3)/4094}'
+            python3 ../../size_report.py ez430_chronos.elf
           } | tee size-report.txt
           sha256sum ez430_chronos.{hex,bin,elf,map} > SHA256SUMS
           echo '### CC430F6137 / 868 firmware' >> "$GITHUB_STEP_SUMMARY"
