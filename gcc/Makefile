@@ -1,9 +1,9 @@
 # eZ430-Chronos V2.3 - MSP430-GCC 9.3.1.11
-# Windows/MinGW GNU Make compatible. Target: CC430F6137.
+# GNU Make on Linux, Windows cmd.exe and MSYS2. Target: CC430F6137.
 
 PROJECT := ..
 TARGET := ez430_chronos
-FREQUENCY ?= 915
+FREQUENCY ?= 868
 MCU := cc430f6137
 
 # MSP430 GCC device support files (msp430.h + *.ld).
@@ -71,17 +71,30 @@ CFLAGS := $(COMMON_CFLAGS) $(SUPPORT_FLAGS) $(INCLUDES)
 CPPFLAGS := $(COMMON_CPPFLAGS)
 LDFLAGS := $(if $(strip $(SUPPORT_DIR)),-L"$(SUPPORT_DIR)",) -flto -mrelax -Wl,--gc-sections -Wl,-Map,$(BUILD)/$(TARGET).map
 
+# Choose filesystem commands by recipe shell, not by host OS (MSYS2 uses sh).
+ifneq ($(findstring cmd,$(notdir $(SHELL))),)
+define make-directory
+if not exist "$(subst /,\,$(patsubst %/,%,$(1)))" mkdir "$(subst /,\,$(patsubst %/,%,$(1)))"
+endef
+REMOVE_BUILD = if exist build rmdir /s /q build
+else
+define make-directory
+mkdir -p "$(1)"
+endef
+REMOVE_BUILD = rm -rf build
+endif
+
+.DELETE_ON_ERROR:
 .PHONY: all clean size info
 
 all: $(BUILD)/$(TARGET).elf $(BUILD)/$(TARGET).hex $(BUILD)/$(TARGET).bin size
 
-# Windows cmd.exe recipe: create the output directory if it does not exist.
 $(BUILD)/%.o: $(PROJECT)/%.c
-	@if not exist "$(dir $@)" mkdir "$(dir $@)"
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c "$<" -o "$@"
+	@$(call make-directory,$(dir $@))
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
 
 $(BUILD)/$(TARGET).elf: $(OBJS)
-	@if not exist "$(dir $@)" mkdir "$(dir $@)"
+	@$(call make-directory,$(dir $@))
 	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJS) -o "$@"
 
 $(BUILD)/$(TARGET).hex: $(BUILD)/$(TARGET).elf
@@ -101,4 +114,6 @@ info:
 	@echo Sources=$(words $(SRCS))
 
 clean:
-	@if exist build rmdir /s /q build
+	@$(REMOVE_BUILD)
+
+-include $(OBJS:.o=.d)
